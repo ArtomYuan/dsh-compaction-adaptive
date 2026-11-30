@@ -22,6 +22,7 @@
 3. 推算触发点：目标是在**按当前速度再聊 `turnsAhead` 轮**之前就压缩，也就是
    `headroom = clamp(growth × turnsAhead, 窗口 × headroomMinRatio, 窗口 × headroomMaxRatio)`，
    `thresholdTokens = 消息预算 − headroom`，再夹在 `floorRatio ~ ceilRatio` 之间。
+3b. 若开了 `cacheAware: 'on'` 且缓存门的判定可信，再算一个**经济边界**（见下节），触发点取两者较小值。
 4. 推算尾窗：至少保留 `growth × keepTurns`（刚跑完的一轮别被切掉）、至少 `tailMinTokens`，上限 `tailMaxRatio × 消息预算` 且不超过阈值的 60%。
 5. 把这份结果写成该 `provider/model` 的策略条目（保留你为该模型显式配置的摘要路由等字段），再交给原后端照常执行。
 
@@ -49,6 +50,8 @@
     keepTurns: 1              # 至少保证"一轮"的 token 量留在原文
     cooldownSteps: 1          # 压缩后至少隔几步再评估
     thrashMargin: 1.15        # 冷却期允许压缩的额外余量
+    cacheAware: 'off'         # off（默认）| observe（只测量）| on（参与决策）
+    cacheColdRatio: 0.5       # 命中份额低于它算一次"冷"
     verbose: false            # true 时每步都打印推算结果
     # 以下字段与 compaction-basic 同名同义，作为回退值与摘要控制
     summarizationProvider: deepseek-account
@@ -105,20 +108,50 @@
 
 `mode: fixed` 时插件只做转发，行为与 `compaction-basic` 一致，方便逐模型对比。
 
+## 缓存经济学（`cacheAware`）
+
+窗口百分比只回答"不压会不会溢出"，不回答"压了划不划算"。前缀缓存有 TTL，空闲之后第一条请求要把整段上下文重发一遍；上下文越大，这一笔越贵。这条边界把"贵多少"算进来，和窗口边界取较小值。
+
+**观测。** 每条 `assistant/message` 的 `usage` 里，`inputTokens`、`cacheReadTokens`、`cacheWriteTokens` 互不重叠，三者之和是本步的提示词规模。命中份额低于 `cacheColdRatio`（默认 0.5）记一次"冷"，折进 `cold`（与增长共用 `growthAlpha` 的 EMA）。适配器不报缓存字段的调用直接跳过，不会被当成"永远冷"。
+
+**公式。** 一步的期望成本是 `cold × C`（冷步重发整段）`+ g`（新增内容）`+ R × g / (C − R)`（压缩后新前缀的冷读）。对 C 求极值：
+
+```
+C* = R + sqrt(R × g / cold)
+```
+
+- `g`：实测增长速度
+- `R`：计划保留量（尾窗）
+- 下界 `R + g`：比"再聊一轮"更小的阈值只会立刻越线
+
+**四道门**（全部通过才生效，否则完全退回窗口边界）：
+
+| 门 | 条件 |
+| --- | --- |
+| 模式 | `cacheAware: 'on'`（`observe` 只测量，不改决策） |
+| 样本 | 至少 5 次调用 |
+| 缓存存在 | 至少见过一次命中——这条挡的是"上游根本没开前缀缓存"的路由 |
+| 冷读份额 | `cold ≥ 0.05`——低于这个数，省下的重读抵不上丢掉的可用空间 |
+
+生效时 `floorRatio` 不再约束触发点：经济边界自己带 `R + g` 的下限。这是显式选择，不是疏漏。
+
 ## 怎么确认它在工作
 
 启动日志（插件激活时）：
 
 ```
-[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens
+[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive, cache observe (cold < 0.5)
 ```
 
 每次自动判定（`verbose: true` 或发生压缩时）：
 
 ```
 [compaction-adaptive] strata-local/iq3_xxs window=524288 budget=491520 growth=12400 threshold=403200 (76.9%) tail=39321
+[compaction-adaptive] cold=12.4% bound=187430 (priced)
 [compaction-adaptive] shadowed 14 nodes (~268430 tokens)
 ```
+
+第二行只在 `cacheAware` 非 `off` 时出现，括号里是门的判定（`priced` / `observe-only` / `insufficient-samples` / `no-cache-observed` / `below-threshold`）。会话页的「压缩洞察」同时给出冷读率与经济边界两格。
 
 压缩本身仍由原后端写下 `compaction/*` 事件，`/compact` 的手动路径不变。
 
