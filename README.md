@@ -207,6 +207,8 @@ digested parts.
 
 ## Releasing
 
+Every release has an entry in [`CHANGELOG.md`](CHANGELOG.md); the tag name and the `package.json` version always agree.
+
 Pushing a `v*` tag runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml):
 the checks run first, then `npm stage publish` over OIDC. The version is *staged*,
 not live — a maintainer approves it with 2FA on npmjs.com under **Staged Packages**

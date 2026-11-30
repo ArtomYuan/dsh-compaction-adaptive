@@ -1,6 +1,6 @@
 {
   "name": "dsh-compaction-adaptive",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": false,
   "description": "Adaptive context compaction for DeepSeek Harness: derives each model's pressure threshold and retained tail from its context window and the session's measured growth.",
   "icon": "icon.svg",
@@ -36,6 +36,7 @@
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
+    "CHANGELOG.md",
     "insight-host.js",
     "client.js"
   ],

@@ -1,0 +1,110 @@
+# Changelog
+
+Newest first. Each version is released from a `v*` tag: the workflow stages the
+tarball on npm and a maintainer approves it, so the tag name and the version in
+`package.json` always agree.
+
+## 0.6.5
+
+Documentation only; no behaviour change.
+
+- Added this changelog.
+- The plugin description (English and Chinese) now names the cache-priced
+  bound, so the plugin list and detail page describe what the engine does.
+
+## 0.6.4
+
+Added — a second trigger bound priced by the prompt cache:
+
+- `cacheAware` (`off` | `observe` | `on`, default `off`), `cacheColdRatio`
+  (default `0.5`). With `on` and a trusted measurement the trigger is the
+  smaller of the window bound and `R + sqrt(R × g / cold)`, where `cold` is the
+  session's measured cold-read share.
+- Four gates keep it inert: mode must be `on`, at least five calls, at least one
+  observed cache hit, and a cold share of at least 5%. A route that reports no
+  cache fields keeps the window bound exactly as before.
+- `observe` folds the same numbers for the panel without changing a decision.
+- The session panel gained a cold-rate row and an economic-bound row.
+
+Fixed:
+
+- The live snapshot published the engine's plan and measurement nested, while
+  the panel and the overview read flat card fields, so the budget card rendered
+  dashes. Both shapes are published now.
+
+Changed:
+
+- The release workflow runs all seven checks, not three, and installs the single
+  runtime dependency (`zod`) those checks import.
+
+## 0.6.3
+
+- The summary shrink target is derived from what the route actually achieved
+  instead of a fixed ratio.
+
+## 0.6.2
+
+- A summary that is not meaningfully smaller than the span it shadows is refused
+  rather than committed.
+
+## 0.6.1
+
+- The overview shows real session titles and names the shadowed span correctly.
+
+## 0.6.0
+
+- Cross-session overview: KPI cards and a session card wall.
+
+## 0.5.1
+
+- The session view registers where the shell keeps views.
+
+## 0.5.0
+
+- Live plan channel, session detail card, cross-workspace overview.
+
+## 0.4.0
+
+- The panel's main page is backed by a host route.
+
+## 0.3.1
+
+- The browser half declares the services it reads.
+
+## 0.3.0
+
+- The root row is the panel host; the compaction backend moves to `./engine`.
+
+## 0.2.3
+
+- Restored `dsh.client.immediately`.
+
+## 0.2.2
+
+- Left-sidebar entry for the panel.
+
+## 0.2.1
+
+- `zod` stays a runtime dependency.
+
+## 0.2.0
+
+- Session projection and the right-sidebar observation panel; install metadata
+  fixed.
+
+## 0.1.3
+
+- npm release flow documented; the workflow stages from CI and a maintainer
+  approves.
+
+## 0.1.2
+
+- First npm publication.
+
+## 0.1.1
+
+- One-line install instructions and npm metadata.
+
+## 0.1.0
+
+- Adaptive context compaction backend for DeepSeek Harness.
