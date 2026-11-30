@@ -36,6 +36,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install the one runtime dependency the projection test imports
+        # These checks run from the repository itself, so nothing is installed
+        # for them; `lib/projection.js` imports zod, which is the only one that
+        # needs a real module on disk. Peers are skipped: the Harness packages
+        # are not published for CI to resolve.
+        run: npm install --no-save --legacy-peer-deps zod@^4.6.7
       - name: Run the checks
         run: |
           node test/policy.test.mjs
