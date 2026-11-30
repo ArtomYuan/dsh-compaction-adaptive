@@ -39,8 +39,12 @@ jobs:
       - name: Run the checks
         run: |
           node test/policy.test.mjs
+          node test/cache.test.mjs
           node test/chunking.test.mjs
           node test/adaptive-chunking.test.mjs
+          node test/shrink.test.mjs
+          node test/insight.test.mjs
+          node test/projection.test.mjs
 
   stage:
     needs: verify
