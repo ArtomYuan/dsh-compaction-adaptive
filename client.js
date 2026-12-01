@@ -187,16 +187,7 @@ window.__ModuleLoader__.load({
         h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 } },
           h(Stat, { label: '已用占窗口', value: pct(live?.usedShare) }),
           h(Stat, { label: '阈值占窗口', value: pct(live?.thresholdShare) }),
-          h(Stat, { label: '增长/轮', value: tok(live?.growthTokens) }),
-          h(Stat, {
-            label: '冷读率',
-            value: live?.cache?.mode === 'off' ? '未观测' : pct(live?.cache?.cold),
-          }),
-          h(Stat, {
-            label: '经济边界',
-            value: live?.cache?.active === true ? tok(live?.cache?.boundTokens) : '未生效',
-            tone: live?.cache?.active === true ? COLORS.accent : undefined,
-          })),
+          h(Stat, { label: '增长/轮', value: tok(live?.growthTokens) })),
         chunkCard,
         list)
     }

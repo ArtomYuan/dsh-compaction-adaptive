@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Adaptive context compaction",
-    "description": "Condenses long sessions before they overflow: each model's trigger point and retained tail come from its own context window and this session's measured growth, and are priced against the prompt cache's measured cold-read share, so a large window no longer means re-reading a large context after every idle gap. An oversized summary request is split into parts it can ship.",
+    "description": "Condenses long sessions before they overflow, deriving each model's trigger point and retained tail from its context window and this session's measured growth instead of fixed ratios, and splitting an oversized summary request into parts it can actually ship.",
     "detail": "docs/DETAIL.md"
   }
 }

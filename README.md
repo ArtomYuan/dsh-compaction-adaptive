@@ -31,7 +31,6 @@ stream-interception plugin is needed for a relay limit.
 | --- | --- |
 | When to compact | `window − reserved output − turnsAhead × measured growth`, clamped to `floorRatio … ceilRatio` |
 | How much recent history to keep verbatim | at least one turn's worth of measured growth, at least `tailMinTokens`, at most `tailMaxRatio` of the message budget |
-| When the prompt-cache economics price it smaller | `R + sqrt(R × g / cold)` from the measured cold-read share, gated by sample count, a demonstrated cache hit, and a minimum cold share |
 | How large one summary request may be | the summary model's window times `chunkSingleShotRatio`, with a byte cap as the transport guard |
 | How large one digest part may be | the same capacity times `chunkTokenRatio`, shrunk by the route's learned multiplier |
 
@@ -114,15 +113,6 @@ tail, and the headroom as a package.
 `routes[]` — partial adaptive overrides for one `provider`/`model`, typically a
 cost ceiling (`ceilRatio`, `profile`).
 
-`cacheAware` — `off` (default) / `observe` / `on`. When `on` and the gate trusts
-the measurement, the trigger is the smaller of the window bound and
-`R + sqrt(R × g / cold)`, where `cold` is this session's measured cold-read
-share and `R`, `g` are the retained tail and the measured growth. `observe` folds
-the same numbers for the panel and changes no decision. A route that reports no
-cache fields, has never showed a hit, or sits below a 5% cold share keeps the
-window bound exactly as before. `cacheColdRatio` (default `0.5`) is the share
-below which one call counts as cold.
-
 Chunking — `chunking: auto | off`, `chunkSizing: adaptive | fixed`,
 `chunkSingleShotRatio`, `chunkTokenRatio`, `chunkTriggerBytes`, `chunkBytes`,
 `chunkConcurrency`, `chunkMaxTokens`, `mergeMaxTokens`, `chunkRetries`,
@@ -147,9 +137,8 @@ node test/projection.test.mjs      # session projection: fold, wire payload, sch
 At runtime:
 
 ```
-[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive, cache observe (cold < 0.5)
+[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive
 [compaction-adaptive] deepseek-account/deepseek-flash window=1048576 budget=1015808 growth=12400 threshold=576716 (55.0%) tail=104038
-[compaction-adaptive] cold=12.4% bound=187430 (priced)
 [compaction-adaptive] chunked summary (20043 tokens > 12822 budget): 2 parts <= 8243 tokens / 700000 B each, concurrency 2, capacity scale 100%
 ```
 
@@ -232,7 +221,6 @@ environment empty).
 | File | Role |
 | --- | --- |
 | `lib/policy.js` | Pure planning math (window, growth, threshold, tail); no Cordis dependency |
-| `lib/cache.js` | Pure cache-economy math: usage classification, cold-rate EMA, the four gates, the priced bound |
 | `lib/chunking.js` | Budget derivation, packing, text projection, digest/fold prompts, bounded concurrency |
 | `lib/insight.js` | Read-only projections for the observation panel: budget card, chunk card, compaction transactions |
 | `lib/projection.js` | Session projection behind the panel: fold, wire payload, schemas |

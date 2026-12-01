@@ -20,8 +20,6 @@ const defaults = resolveAdaptiveConfig()
 assert.equal(defaults.mode, 'adaptive')
 assert.equal(defaults.profile, 'balanced')
 assert.equal(defaults.turnsAhead, 3)
-assert.equal(defaults.cacheAware, 'off', 'the cache economy is opt-in')
-assert.equal(defaults.cacheColdRatio, 0.5)
 assert.equal(ADAPTIVE_KEYS.length, Object.keys(defaults).length)
 
 // Raw values override; the resolved object is frozen.

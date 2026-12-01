@@ -4,6 +4,20 @@ Newest first. Each version is released from a `v*` tag: the workflow stages the
 tarball on npm and a maintainer approves it, so the tag name and the version in
 `package.json` always agree.
 
+## 0.7.0
+
+Removed the cache-priced bound added in 0.6.4.
+
+The bound existed to stop a large context from paying a full prefix rebuild after
+every idle gap or model switch. That is now handled upstream: the gateway keeps a
+session on one channel, so a rewrite is written once instead of once per channel,
+and this session's cold-read share sits at zero on the routes we run. The panel
+row and the extra policy inputs went with it.
+
+- Reverted `cacheAware`, `cacheColdRatio`, the cold-rate fold and the panel rows.
+- Restored the window-and-growth description in both locales.
+- The trigger is again the window bound alone, as in 0.5.x.
+
 ## 0.6.6
 
 Fixed:
