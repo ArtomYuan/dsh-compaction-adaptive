@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>压缩洞察 · 预览</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #141519; color: #e7e8ea; }
+  #overview { padding: 0; }
+  #detail { border-top: 1px solid #2b2d31; }
+</style>
+</head>
+<body>
+<div id="overview"></div>
+<div id="detail"></div>
+
+<script>
+/* ---- tiny React stand-in: hooks + one rerender pass ---- */
+(function () {
+  const hooks = []
+  let cursor = 0
+  let rerender = null
+  const effects = []
+  const React = {
+    createElement(type, props, ...children) {
+      return { type, props: props ?? {}, children: children.flat(4).filter((child) => child !== null && child !== undefined && child !== false) }
+    },
+    useState(initial) {
+      const index = cursor++
+      if (!(index in hooks)) hooks[index] = typeof initial === 'function' ? initial() : initial
+      const set = (next) => {
+        hooks[index] = typeof next === 'function' ? next(hooks[index]) : next
+        if (rerender) Promise.resolve().then(rerender)
+      }
+      return [hooks[index], set]
+    },
+    useCallback(fn) { return fn },
+    useEffect(effect) { effects.push(effect) },
+  }
+
+  const escape = (text) => String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+  const LENGTH_PROPS = new Set(['height', 'width', 'maxWidth', 'minWidth', 'minHeight', 'maxHeight', 'top', 'left', 'right', 'bottom', 'gap', 'rowGap', 'columnGap', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'padding', 'paddingTop', 'paddingBottom', 'paddingLeft', 'paddingRight', 'borderRadius', 'fontSize', 'strokeWidth', 'flexBasis'])
+  const styleToCss = (style) => Object.entries(style ?? {})
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => {
+      const css = typeof value === 'number' && LENGTH_PROPS.has(key) ? `${value}px` : String(value)
+      return `${key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}:${css.replace(/"/g, "'")}`
+    })
+    .join(';')
+
+  const SVG_ATTRS = new Set(['viewBox', 'preserveAspectRatio', 'gradientUnits', 'patternUnits', 'textLength', 'lengthAdjust'])
+  const svgAttr = (key) => (SVG_ATTRS.has(key) ? key : key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()))
+
+  function serialize(node) {
+    if (node === null || node === undefined || node === false) return ''
+    if (typeof node === 'string' || typeof node === 'number') return escape(node)
+    if (Array.isArray(node)) return node.map(serialize).join('')
+    if (typeof node.type === 'function') return serialize(node.type({ ...node.props, children: node.children }))
+    const { style, ...rest } = node.props ?? {}
+    const isSvg = node.type === 'svg' || node.type === 'g' || node.type === 'circle' || node.type === 'path' || node.type === 'text' || node.type === 'rect' || node.type === 'line'
+    const attrs = Object.entries(rest)
+      .filter(([key, value]) => key !== 'children' && value !== undefined && value !== null && typeof value !== 'function')
+      .map(([key, value]) => {
+        const name = isSvg ? svgAttr(key) : key
+        return `${name}="${String(value).replace(/"/g, '&quot;')}"`
+      })
+      .join(' ')
+    const css = style === undefined ? '' : ` style="${styleToCss(style)}"`
+    const inner = node.children.map(serialize).join('')
+    const attrsText = attrs ? ' ' + attrs : ''
+    return `<${node.type}${attrsText}${css}>${inner}</${node.type}>`
+  }
+
+  let draws = 0
+  window.__render = async function (Component, props, mount) {
+    hooks.length = 0
+    const ran = new Set()
+    const draw = () => {
+      if (draws++ > 24) { document.title = 'stopped: draw budget'; return }
+      for (let pass = 0; pass < 4; pass += 1) {
+        cursor = 0
+        effects.length = 0
+        const tree = Component(props)
+        const html = serialize(tree)
+        mount.innerHTML = html
+        const fresh = effects.map((effect, index) => ({ effect, index })).filter((entry) => !ran.has(entry.index))
+        if (fresh.length === 0) return
+        for (const entry of fresh) {
+          ran.add(entry.index)
+          try { entry.effect() } catch (error) { console.error(error) }
+        }
+      }
+    }
+    rerender = draw
+    draw()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    draw()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    draw()
+  }
+
+  window.__React = React
+})()
+</script>
+
+<script>
+/* ---- plugin loader stand-in ---- */
+const registered = {}
+window.__ModuleLoader__ = {
+  load({ factory }) {
+    const plugin = factory((name) => {
+      if (name === 'react') return window.__React
+      throw new Error('unexpected require: ' + name)
+    })
+    const ctx = {
+      effect: (fn) => { try { fn() } catch (error) { console.error(error) } },
+      slots: {
+        inject: (name, fn) => fn(),
+        register: (spec, component) => {
+          registered[`${spec.name}:${spec.id ?? spec.key}`] = component
+          return () => {}
+        },
+      },
+      uiWorkspace: { openSession: (id) => console.log('openSession', id) },
+    }
+    plugin.apply(ctx)
+    window.__plugin = plugin
+  },
+}
+</script>
+
+<script src="../client.js"></script>
+
+<script>
+const OVERVIEW = {
+  kpi: {
+    sessions: 60, compactedSessions: 7, transactions: 13, automatic: 11, manual: 2,
+    failed: 1, running: 0, shadowedTokens: 1_340_000, successRate: 0.923, averageShadowedTokens: 103_000,
+  },
+  sessions: [
+    { sessionId: 'a', title: '缓存命中率诊断与自适应插件落地', live: { model: 'deepseek-flash', thresholdShare: 0.55 }, totals: { total: 5, shadowedTokens: 612_000 }, lastAt: Date.now() - 60_000 },
+    { sessionId: 'b', title: 'llama.cpp 专家并行数值差异调研', live: { model: 'v4.1-flash', thresholdShare: 0.55 }, totals: { total: 3, shadowedTokens: 374_000 }, lastAt: Date.now() - 3_600_000 },
+    { sessionId: 'c', title: 'Pi-A DSH 崩溃与上游 issue 方案讨论', live: { model: 'deepseek-flash', thresholdShare: 0.55 }, totals: { total: 2, shadowedTokens: 208_000 }, lastAt: Date.now() - 8_000_000 },
+    { sessionId: 'd', title: '你在 Windows 上，仓库克隆 D:\\agent-workspace', live: { model: 'v4.1-flash', thresholdShare: 0.55 }, totals: { total: 2, shadowedTokens: 108_000 }, lastAt: Date.now() - 20_000_000 },
+    { sessionId: 'e', title: 'StrixHybrid 调度器重写', live: null, totals: { total: 1, shadowedTokens: 38_000 }, lastAt: Date.now() - 90_000_000 },
+  ],
+  skipped: 0,
+  cached: false,
+}
+
+const DETAIL = {
+  sessionId: 'a',
+  live: {
+    at: Date.now(),
+    trigger: 'pressure',
+    triggers: [{ at: Date.now(), trigger: 'pressure' }],
+    provider: 'deepseek-account',
+    model: 'deepseek-flash',
+    measurement: { windowTokens: 1_020_000, totalTokens: 185_400 },
+    plan: { thresholdTokens: 561_000, retainTokens: 79_300, growthTokens: 1_240, thresholdRatio: 0.55 },
+    chunk: { mode: 'auto', sizing: 'bytes', scale: 1, concurrency: 2 },
+  },
+  view: {
+    totals: { total: 4, automatic: 3, manual: 1, failed: 0, running: 0, shadowedTokens: 612_660 },
+    transactions: [
+      { compactionId: 'c1', startedAt: Date.now() - 34_000_000, manual: false, shadowedTokenCount: 330_120, shadowedNodes: 46, summaryChars: 18_200, durationMs: 121_400, status: 'ok' },
+      { compactionId: 'c2', startedAt: Date.now() - 20_000_000, manual: false, shadowedTokenCount: 139_480, shadowedNodes: 22, summaryChars: 11_600, durationMs: 64_200, status: 'ok' },
+      { compactionId: 'c3', startedAt: Date.now() - 8_000_000, manual: true, shadowedTokenCount: 89_300, shadowedNodes: 15, summaryChars: 9_400, durationMs: 38_100, status: 'ok' },
+      { compactionId: 'c4', startedAt: Date.now() - 900_000, manual: false, shadowedTokenCount: 54_240, shadowedNodes: 9, summaryChars: 6_100, durationMs: 22_700, status: 'ok' },
+    ],
+  },
+}
+
+const respond = (payload) => Promise.resolve({ ok: true, json: () => Promise.resolve(payload) })
+window.fetch = (url) => respond(String(url).includes('overview') ? OVERVIEW : DETAIL)
+
+const overview = registered['main:compaction-insight']
+const detailTab = registered['conversation.view:compaction-insight']
+
+window.__render(overview, { ctxWorkspace: { openSession: () => {} } }, document.getElementById('overview'))
+  .then(() => window.__render(detailTab, { sessionId: 'a' }, document.getElementById('detail')))
+  .then(() => { document.title = 'ready' })
+</script>
+</body>
+</html>

@@ -4,6 +4,25 @@ Newest first. Each version is released from a `v*` tag: the workflow stages the
 tarball on npm and a maintainer approves it, so the tag name and the version in
 `package.json` always agree.
 
+## 0.8.0
+
+Both panels are rebuilt around what they are supposed to answer.
+
+- Overview: five KPI cards, a per-session ranking of folded tokens, a donut over
+  automatic / manual / failed, and a sortable session table (folded, count,
+  recency) instead of a wall of cards.
+- Session tab: four numbers (used, threshold, retained tail, growth per turn), a
+  segmented window bar with the threshold tick and turns-to-trigger, one bar per
+  compaction showing what each fold removed, a derivation card that spells out
+  `window × ratio → bound → threshold` and whether the floor raised it, and a
+  records table with the trigger reason.
+- The engine now keeps a short ring of `{at, trigger}` for each session and
+  publishes it with the live snapshot, so a record can name why it ran
+  (window bound, context overflow, manual). The durable `compaction/start`
+  event does not carry that.
+- `docs/preview.html` renders both panels from the shipped `client.js` with mock
+  data, so a change can be checked without installing the plugin.
+
 ## 0.7.0
 
 Removed the cache-priced bound added in 0.6.4.

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>压缩洞察 · 样板</title>
+<style>
+  :root {
+    --bg: #141519;
+    --card: #1c1d20;
+    --card2: #212226;
+    --line: #2b2d31;
+    --ink: #e7e8ea;
+    --muted: #9aa0a8;
+    --dim: #6b7078;
+    --accent: #4c8dff;
+    --ok: #42c58a;
+    --warn: #e0a63c;
+    --bad: #e5534b;
+    --violet: #8b7cf6;
+    --mono: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 30px 40px;
+    background: var(--bg); color: var(--ink);
+    font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .screen { max-width: 1180px; margin: 0 auto 38px; }
+  .screen-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+  .screen-head h1 { font-size: 16px; font-weight: 650; margin: 0; }
+  .screen-head .tag { color: var(--dim); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+  .screen-head .right { margin-left: auto; display: flex; gap: 8px; }
+  .btn {
+    background: transparent; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 8px; padding: 3px 10px; font-size: 11.5px; cursor: pointer;
+  }
+  .btn.is-on { color: var(--ink); border-color: #3a3f47; background: var(--card2); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .pad { padding: 14px 16px; }
+  .label { color: var(--muted); font-size: 11px; }
+  .num { font: 600 22px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .num.sm { font-size: 15px; }
+  .row { display: flex; align-items: baseline; gap: 8px; }
+  .spacer { margin-left: auto; }
+
+  /* KPI strip */
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi { padding: 12px 14px; }
+  .kpi .num { margin-top: 4px; }
+  .kpi .sub { color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+
+  /* hero numbers */
+  .hero { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .hero .big { font: 600 26px/1.15 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .hero .unit { color: var(--muted); font-size: 12px; margin-left: 4px; }
+
+  /* budget bar */
+  .bar-wrap { position: relative; height: 14px; border-radius: 7px; background: #262a30; overflow: hidden; border: 1px solid var(--line); }
+  .bar-used { position: absolute; inset: 0 auto 0 0; width: 17.7%; background: linear-gradient(90deg, #3f7dff, #4c8dff); }
+  .bar-tail { position: absolute; inset: 0 auto 0 0; left: 46.5%; width: 7.8%; background: #4c8dff; opacity: .32; }
+  .bar-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--warn); left: 55%; }
+  .bar-legend { display: flex; gap: 16px; margin-top: 8px; color: var(--muted); font-size: 11px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: 1px; }
+
+  /* timeline */
+  .chart { position: relative; height: 150px; margin-top: 6px; }
+  .chart .grid { position: absolute; inset: 0 0 18px 52px; }
+  .chart .gl { position: absolute; left: 0; right: 0; border-top: 1px dashed #26282d; }
+  .chart .yl { position: absolute; left: -44px; width: 36px; text-align: right; color: var(--dim); font: 10px/1 ui-monospace, monospace; transform: translateY(-50%); }
+  .chart .bars { position: absolute; left: 52px; right: 0; bottom: 18px; height: 132px; display: flex; align-items: flex-end; gap: 26px; }
+  .bcol { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+  .bcol .b { width: 100%; max-width: 58px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #5b97ff, #2f5fd0); }
+  .bcol .v { position: absolute; left: 50%; transform: translateX(-50%); font: 10.5px/1 ui-monospace, monospace; color: var(--muted); }
+  .axis { position: absolute; left: 52px; right: 0; bottom: 0; display: flex; gap: 26px; }
+  .axis span { flex: 1; text-align: center; color: var(--dim); font: 10px/1 ui-monospace, monospace; }
+
+  /* derivation */
+  .derive { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-radius: 12px; overflow: hidden; }
+  .derive > div { padding: 12px 14px; border-right: 1px solid var(--line); background: var(--card); }
+  .derive > div:last-child { border-right: 0; }
+  .derive .k { color: var(--muted); font-size: 10.5px; }
+  .derive .v { font: 600 15px/1.3 ui-monospace, monospace; margin-top: 3px; }
+  .derive .n { color: var(--dim); font-size: 10.5px; margin-top: 2px; }
+
+  /* table */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--dim); font-weight: 500; font-size: 10.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid #232529; font-size: 12px; }
+  tr:last-child td { border-bottom: 0; }
+  td.mono { font: 11.5px/1.4 ui-monospace, monospace; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font: 600 10px/1.6 ui-monospace, monospace; }
+  .pill.ok { color: var(--ok); background: #42c58a18; border: 1px solid #42c58a44; }
+  .pill.warn { color: var(--warn); background: #e0a63c18; border: 1px solid #e0a63c44; }
+  .pill.bad { color: var(--bad); background: #e5534b18; border: 1px solid #e5534b44; }
+
+  /* ranks */
+  .rank { display: grid; grid-template-columns: 1fr 92px 64px; gap: 10px; align-items: center; padding: 7px 0; }
+  .rank .name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank .track { display: block; height: 8px; border-radius: 4px; background: #262a30; overflow: hidden; }
+  .rank .fill { display: block; height: 100%; background: linear-gradient(90deg, #4c8dff, #8b7cf6); }
+  .rank .val { font: 11.5px/1 ui-monospace, monospace; color: var(--muted); text-align: right; }
+  .muted { color: var(--muted); }
+  .dim { color: var(--dim); }
+</style>
+</head>
+<body>
+
+<!-- ============ 总览 ============ -->
+<section class="screen">
+  <div class="screen-head">
+    <h1>压缩洞察</h1>
+    <span class="tag">overview</span>
+    <span class="dim" style="font-size:11px">扫描 60 个会话 · 7 个有压缩记录</span>
+    <div class="right">
+      <button class="btn is-on">全部时间</button>
+      <button class="btn">本会话</button>
+      <button class="btn">刷新</button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card kpi">
+      <div class="label">压过的会话</div>
+      <div class="num">7 <span class="dim" style="font-size:13px">/ 60</span></div>
+      <div class="sub">占全部会话 12%</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">压缩次数</div>
+      <div class="num">13</div>
+      <div class="sub">自动 11 · 手动 2</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">折叠总量</div>
+      <div class="num">1.34M</div>
+      <div class="sub">平均 103K / 次</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">平均耗时</div>
+      <div class="num">38.6<span class="dim" style="font-size:13px">s</span></div>
+      <div class="sub">最长 121s</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">成功率</div>
+      <div class="num" style="color:var(--ok)">92.3%</div>
+      <div class="sub">失败 1 次</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:12px">
+    <div class="card pad">
+      <div class="row" style="margin-bottom:6px">
+        <span style="font-size:12.5px;font-weight:600">折叠排行</span>
+        <span class="dim" style="font-size:10.5px">按会话累计的折叠 tokens</span>
+        <span class="spacer"></span>
+        <span class="dim" style="font-size:10.5px">共 1.34M</span>
+      </div>
+      <div class="rank"><span class="name">缓存命中率诊断与自适应插件落地</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">612K</span></div>
+      <div class="rank"><span class="name">llama.cpp 专家并行数值差异调研</span><span class="track"><span class="fill" style="width:61%"></span></span><span class="val">374K</span></div>
+      <div class="rank"><span class="name">Pi-A DSH 崩溃与上游 issue 方案讨论</span><span class="track"><span class="fill" style="width:34%"></span></span><span class="val">208K</span></div>
+      <div class="rank"><span class="name">你在 Windows 上，仓库克隆 D:\ag</span><span class="track"><span class="fill" style="width:18%"></span></span><span class="val">108K</span></div>
+      <div class="rank"><span class="name">StrixHybrid 调度器重写</span><span class="track"><span class="fill" style="width:6%"></span></span><span class="val">38K</span></div>
+    </div>
+
+    <div class="card pad">
+      <div class="row" style="margin-bottom:10px">
+        <span style="font-size:12.5px;font-weight:600">压缩分布</span>
+        <span class="spacer"></span>
+        <span class="dim" style="font-size:10.5px">最近 7 天</span>
+      </div>
+      <div style="display:flex;gap:18px;align-items:center">
+        <svg width="132" height="132" viewBox="0 0 42 42">
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#262a30" stroke-width="6"></circle>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#4c8dff" stroke-width="6"
+                  stroke-dasharray="46 54" stroke-dashoffset="25"></circle>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#8b7cf6" stroke-width="6"
+                  stroke-dasharray="30 70" stroke-dashoffset="-21"></circle>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="#42c58a" stroke-width="6"
+                  stroke-dasharray="16 84" stroke-dashoffset="-51"></circle>
+          <text x="21" y="20" text-anchor="middle" fill="#e7e8ea" font-size="7" font-family="ui-monospace, monospace">13</text>
+          <text x="21" y="26" text-anchor="middle" fill="#9aa0a8" font-size="3.4">次压缩</text>
+        </svg>
+        <div style="flex:1">
+          <div class="row" style="font-size:11.5px;margin-bottom:8px"><span class="dot" style="background:#4c8dff"></span>窗口触发<span class="spacer"></span><span class="muted">6 · 46%</span></div>
+          <div class="row" style="font-size:11.5px;margin-bottom:8px"><span class="dot" style="background:#8b7cf6"></span>溢出兜底<span class="spacer"></span><span class="muted">4 · 30%</span></div>
+          <div class="row" style="font-size:11.5px"><span class="dot" style="background:#42c58a"></span>手动 /compact<span class="spacer"></span><span class="muted">3 · 24%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row pad" style="padding-bottom:6px">
+      <span style="font-size:12.5px;font-weight:600">会话明细</span>
+      <span class="dim" style="font-size:10.5px">点任意一行打开该会话</span>
+      <span class="spacer"></span>
+      <button class="btn">按折叠量</button>
+      <button class="btn">按时间</button>
+    </div>
+    <table>
+      <thead><tr><th>会话</th><th>模型</th><th>压缩</th><th>折叠</th><th>阈值</th><th>最近一次</th></tr></thead>
+      <tbody>
+        <tr><td>缓存命中率诊断与自适应插件落地</td><td class="mono dim">deepseek-flash</td><td class="mono">5</td><td class="mono">612K</td><td class="mono">55%</td><td class="mono dim">12-01 23:58</td></tr>
+        <tr><td>llama.cpp 专家并行数值差异调研</td><td class="mono dim">v4.1-flash</td><td class="mono">3</td><td class="mono">374K</td><td class="mono">55%</td><td class="mono dim">12-01 21:12</td></tr>
+        <tr><td>Pi-A DSH 崩溃与上游 issue 方案讨论</td><td class="mono dim">deepseek-flash</td><td class="mono">2</td><td class="mono">208K</td><td class="mono">55%</td><td class="mono dim">12-01 19:40</td></tr>
+        <tr><td>你在 Windows 上，仓库克隆 D:\ag</td><td class="mono dim">v4.1-flash</td><td class="mono">2</td><td class="mono">108K</td><td class="mono">55%</td><td class="mono dim">12-01 17:05</td></tr>
+        <tr><td>StrixHybrid 调度器重写</td><td class="mono dim">v4.1-flash</td><td class="mono">1</td><td class="mono">38K</td><td class="mono">55%</td><td class="mono dim">11-30 22:31</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 会话详情 ============ -->
+<section class="screen">
+  <div class="screen-head">
+    <h1>压缩洞察</h1>
+    <span class="tag">session</span>
+    <span class="dim" style="font-size:11px">deepseek-account / deepseek-flash · 窗口 1.02M</span>
+    <div class="right">
+      <button class="btn">刷新</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="card pad">
+      <div class="label">当前上下文</div>
+      <div class="big">185.4K<span class="unit">/ 1.02M</span></div>
+      <div class="sub muted" style="font-size:10.5px;margin-top:2px">距阈值还有 375.6K · 约 316 轮</div>
+    </div>
+    <div class="card pad">
+      <div class="label">触发阈值</div>
+      <div class="big" style="color:var(--warn)">561K</div>
+      <div class="sub muted" style="font-size:10.5px;margin-top:2px">窗口的 55%</div>
+    </div>
+    <div class="card pad">
+      <div class="label">保留尾窗</div>
+      <div class="big">79.3K</div>
+      <div class="sub muted" style="font-size:10.5px;margin-top:2px">压缩后至少留下</div>
+    </div>
+    <div class="card pad">
+      <div class="label">增长 / 轮</div>
+      <div class="big">1.24K</div>
+      <div class="sub muted" style="font-size:10.5px;margin-top:2px">EMA 0.35</div>
+    </div>
+  </div>
+
+  <div class="card pad" style="margin-bottom:12px">
+    <div class="row" style="margin-bottom:10px">
+      <span style="font-size:12.5px;font-weight:600">窗口占用</span>
+      <span class="dim" style="font-size:10.5px">1.02M 的上下文窗口里，已用 17.7%</span>
+      <span class="spacer"></span>
+      <span class="pill warn">阈值 55%</span>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-used"></div>
+      <div class="bar-tail"></div>
+      <div class="bar-tick"></div>
+    </div>
+    <div class="bar-legend">
+      <span><span class="dot" style="background:#4c8dff"></span>已用 185.4K</span>
+      <span><span class="dot" style="background:#4c8dff;opacity:.35"></span>尾窗 79.3K</span>
+      <span><span class="dot" style="background:var(--warn)"></span>阈值 561K</span>
+      <span class="spacer"></span>
+      <span>剩余 836K · 约 316 轮后触发</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:12px">
+    <div class="card pad">
+      <div class="row" style="margin-bottom:4px">
+        <span style="font-size:12.5px;font-weight:600">压缩历史</span>
+        <span class="dim" style="font-size:10.5px">每根柱 = 一次压缩折叠掉的 tokens</span>
+        <span class="spacer"></span>
+        <span class="dim mono" style="font-size:10.5px">累计 612K</span>
+      </div>
+      <div class="chart">
+        <div class="grid">
+          <div class="gl" style="top:0"><span class="yl" style="left:0;top:0">400K</span></div>
+          <div class="gl" style="top:33%"><span class="yl" style="left:0;top:33%">267K</span></div>
+          <div class="gl" style="top:66%"><span class="yl" style="left:0;top:66%">133K</span></div>
+          <div class="gl" style="top:100%"><span class="yl" style="left:0;top:100%">0</span></div>
+        </div>
+        <div class="bars">
+          <div class="bcol"><span class="v" style="bottom:114px">330K</span><div class="b" style="height:108px"></div></div>
+          <div class="bcol"><span class="v" style="bottom:52px">139K</span><div class="b" style="height:46px"></div></div>
+          <div class="bcol"><span class="v" style="bottom:35px">89K</span><div class="b" style="height:29px"></div></div>
+          <div class="bcol"><span class="v" style="bottom:24px">54K</span><div class="b" style="height:18px"></div></div>
+        </div>
+        <div class="axis">
+          <span>12-01 14:20</span><span>18:05</span><span>21:40</span><span>23:58</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <div class="row" style="margin-bottom:10px">
+        <span style="font-size:12.5px;font-weight:600">阈值推导</span>
+        <span class="spacer"></span>
+        <span class="pill ok">自适应</span>
+      </div>
+      <div class="derive" style="grid-template-columns:1fr 1fr;border:1px solid var(--line)">
+        <div><div class="k">模型窗口</div><div class="v">1,020,000</div><div class="n">deepseek-flash (high)</div></div>
+        <div><div class="k">模式上限</div><div class="v">55%</div><div class="n">balanced · ceilRatio</div></div>
+        <div><div class="k">窗口边界</div><div class="v">561,000</div><div class="n">窗口 × 比例</div></div>
+        <div><div class="k">实际阈值</div><div class="v" style="color:var(--warn)">561,000</div><div class="n">未被 floor 抬高</div></div>
+      </div>
+      <div style="margin-top:10px;font-size:11px;line-height:1.7" class="muted">
+        增长 1.24K/轮 → 每轮吃掉窗口 0.12%<br>
+        尾窗 79.3K ≈ 64 轮对话的原文
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row pad" style="padding-bottom:4px">
+      <span style="font-size:12.5px;font-weight:600">记录</span>
+      <span class="dim" style="font-size:10.5px">折叠 = 被摘要替代的原文，压缩后不再进上下文</span>
+      <span class="spacer"></span>
+      <span class="pill ok">分块摘要可用 · 容量 100%</span>
+    </div>
+    <table>
+      <thead><tr><th>时间</th><th>触发</th><th>折叠</th><th>节点</th><th>摘要</th><th>耗时</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td class="mono dim">12-01 14:20</td><td>自动 · 窗口边界</td><td class="mono">330,120</td><td class="mono">46</td><td class="mono">18.2K 字符</td><td class="mono">121.4s</td><td><span class="pill ok">成功</span></td></tr>
+        <tr><td class="mono dim">12-01 18:05</td><td>自动 · 窗口边界</td><td class="mono">139,480</td><td class="mono">22</td><td class="mono">11.6K 字符</td><td class="mono">64.2s</td><td><span class="pill ok">成功</span></td></tr>
+        <tr><td class="mono dim">12-01 21:40</td><td>手动 /compact</td><td class="mono">89,300</td><td class="mono">15</td><td class="mono">9.4K 字符</td><td class="mono">38.1s</td><td><span class="pill ok">成功</span></td></tr>
+        <tr><td class="mono dim">12-01 23:58</td><td>自动 · 溢出兜底</td><td class="mono">54,240</td><td class="mono">9</td><td class="mono">6.1K 字符</td><td class="mono">22.7s</td><td><span class="pill ok">成功</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</body>
+</html>
