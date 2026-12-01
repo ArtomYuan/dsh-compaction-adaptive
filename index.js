@@ -24,6 +24,7 @@ import { attachInsightProjection } from './lib/projection-host.js'
 import { INSIGHT_PROJECTION_KEY, viewInsight } from './lib/projection.js'
 import { liveSessions, readLive } from './lib/live.js'
 import { overviewPayload, resetOverviewCache } from './lib/aggregate.js'
+import { registerRouteWithRetry } from './lib/route-registration.js'
 
 /** One session: durable transactions plus the live snapshot. */
 const DETAIL_ROUTE = '/compaction-adaptive/insight'
@@ -43,22 +44,32 @@ export function apply(ctx) {
   attachInsightProjection(ctx)
 
   ctx.inject(['webServer', 'sessionProjections', 'sessionQuery'], (scope) => {
-    scope.effect(() => scope.webServer.register({
-      kind: 'exact',
-      path: DETAIL_ROUTE,
-      handler: (req, res) => { serveDetail(scope, req, res) },
-    }), 'compaction-insight: detail route')
-
     scope.effect(() => {
-      scope.webServer.register({
-        kind: 'exact',
-        path: OVERVIEW_ROUTE,
-        handler: (req, res) => { void serveOverview(scope, req, res) },
+      const warn = (message) => scope.logger?.warn(`[compaction-insight] ${message}`)
+      const detail = registerRouteWithRetry({
+        label: 'detail route',
+        onWarn: warn,
+        register: () => scope.webServer.register({
+          kind: 'exact',
+          path: DETAIL_ROUTE,
+          handler: (req, res) => { serveDetail(scope, req, res) },
+        }),
+      })
+      const overview = registerRouteWithRetry({
+        label: 'overview route',
+        onWarn: warn,
+        register: () => scope.webServer.register({
+          kind: 'exact',
+          path: OVERVIEW_ROUTE,
+          handler: (req, res) => { void serveOverview(scope, req, res) },
+        }),
       })
       return () => {
+        detail.dispose()
+        overview.dispose()
         resetOverviewCache()
       }
-    }, 'compaction-insight: overview route')
+    }, 'compaction-insight: routes')
   })
 }
 

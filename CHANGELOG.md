@@ -4,6 +4,17 @@ Newest first. Each version is released from a `v*` tag: the workflow stages the
 tarball on npm and a maintainer approves it, so the tag name and the version in
 `package.json` always agree.
 
+## 0.6.6
+
+Fixed:
+
+- The session panel's detail route could end up registered by nobody after a
+  plugin reload, answering 404 while the overview route kept working. The web
+  server rejects a second registration of the same path, and on reload the
+  outgoing row's disposer can run after the incoming row's attempt, removing the
+  entry the incoming row failed to add. Registration now retries that race and
+  warns if it still loses.
+
 ## 0.6.5
 
 Documentation only; no behaviour change.
