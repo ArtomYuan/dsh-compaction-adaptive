@@ -3,7 +3,7 @@
  */
 import { spawnSync } from 'node:child_process'
 
-const suites = ['policy', 'route-registration', 'chunking', 'adaptive-chunking', 'shrink', 'insight', 'projection']
+const suites = ['policy', 'route-registration', 'chunking', 'checkpoint', 'adaptive-chunking', 'shrink', 'insight', 'projection']
 const failed = []
 for (const suite of suites) {
   const result = spawnSync(process.execPath, [`test/${suite}.test.mjs`], { stdio: 'inherit' })

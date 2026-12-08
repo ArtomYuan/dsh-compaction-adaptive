@@ -25,7 +25,8 @@ DSH 插件不是"一个东西"，而是两个独立加载的半边，作用域�
 | --- | --- | --- |
 | `index.js` | 包根 host 半边：挂投影（`attachInsightProjection`）+ 两条路由（`/compaction-adaptive/insight`、`/compaction-adaptive/overview`）+ 响应序列化 | 压缩决策逻辑 |
 | `insight-host.js` | 0.3 之前包根入口的兼容别名，内部同样调 `attachInsightProjection` | 新功能 |
-| `lib/index.js` | **压缩后端本体**：`AdaptiveCompactionEngine extends BasicCompactionEngine`。覆写 `compactIfNeeded`（按路由装自适应策略 + 抖动守卫）、`summarize`（单发 / 分块）、`insight()`（给面板用的快照）；构造时解析配置 | HTTP、DOM |
+| `lib/index.js` | **压缩后端本体**：`AdaptiveCompactionEngine extends BasicCompactionEngine`。覆写 `compactIfNeeded`（按路由装自适应策略 + 抖动守卫 + 无新料跳过）、`summarize`（续写增量 / 整段重写 / 分块）、`insight()`（给面板用的快照）；构造时解析配置 | HTTP、DOM |
+| `lib/checkpoint.js` | **纯函数**：检查点血缘。读出上一代检查点、剥框架、拆 `base`/`delta`、拼回、续写与整段重写的提示词 | 任何 `ctx` / IO |
 | `lib/policy.js` | **纯函数**：窗口/增长/阈值/尾窗的推算式。`PROFILES`、`resolveAdaptiveConfig`、`resolveRoutes`、`planPolicy`、`describePlan` | 任何 `ctx` / IO |
 | `lib/chunking.js` | **纯函数**：分块预算推导、`packChunks`、摘要与折叠提示词、`mapLimit` 并发、`isSizeFailure`/`nextScale` 容量学习 | 任何 `ctx` / IO |
 | `lib/insight.js` | **纯函数**：把引擎内存态投影成面板字段（`budgetSnapshot`、`chunkSnapshot`、`summarizeCompactions`） | 事件折叠（那是 projection 的活） |
@@ -102,7 +103,9 @@ compactIfNeeded → _observe() 得到 { measurement, plan }
 | 某模型/路由的成本上限 | profile patch 的 `routes` 条目（`ceilRatio`/`profile`），解析在 `resolveRoutes` |
 | 分块触发条件、单块大小、并发 | `lib/chunking.js` 的 `CHUNK_DEFAULTS` + `planChunking` |
 | 容量学习（遇到过大的失败后收缩） | `isSizeFailure` / `nextScale` / 引擎里的 `_withRetries` |
-| 摘要提示词 | `chunking.js` 的 `chunkInstruction` / `mergeInstruction` |
+| 摘要提示词 | `checkpoint.js` 的 `deltaInstruction` / `checkpointInstruction`；分块那份在 `chunking.js` 的 `chunkInstruction` / `mergeInstruction` |
+| 检查点怎么继承、增量段怎么拼 | `lib/checkpoint.js` 的 `readCheckpoint` / `splitDelta` / `composeCheckpoint`；调用侧是 `lib/index.js` 的 `_carryOf` / `_summarizeCarried` / `_applyDelta` |
+| 什么时候放弃一次压缩 | `lib/index.js` 的 `_holdReason`（配 `minFreshTokens`） |
 | 面板显示哪些字段 | 先看 `lib/insight.js`（内存态）与 `lib/projection.js`（事件态），再到 `index.js` 路由和 `client.js` 组件 |
 | 面板版式 / 样式 | `client.js`：`BudgetBar`、`Stat`、`Row`、`Detail`、`Overview` |
 | 新增一条数据给 UI | 事件派 → 加进 `projection.js` 与 `viewSchema`；非事件派 → 加进 `publishLive` 的载荷和 `index.js` 路由 |
@@ -114,6 +117,7 @@ compactIfNeeded → _observe() 得到 { measurement, plan }
 ```sh
 node test/policy.test.mjs            # 推理式：阈值/尾窗
 node test/chunking.test.mjs          # 分块：装箱、提示词、并发、容量
+node test/checkpoint.test.mjs        # 检查点血缘：读、剥框架、拆增量、拼回、提示词
 node test/adaptive-chunking.test.mjs # 模型预算、收缩/恢复
 node test/insight.test.mjs           # 面板字段计算
 node test/projection.test.mjs        # 投影折叠、wire 载荷、schema、40 条上限

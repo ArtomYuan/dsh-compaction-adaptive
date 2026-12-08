@@ -27,6 +27,38 @@
 
 防抖：刚压缩完的下一步，若表层还没回到 `threshold × thrashMargin`（默认 1.15），这一步不压，避免"压一压、涨一点、再压一压"。
 
+## 检查点续写：同一条历史不被反复转述
+
+第二次压缩时，被压区间是以**上一代检查点开头**的那一段。原先后端会把整段重新摘要一次，而它的提示词明确要求 `Do not copy it forward verbatim: preserve still-true facts, drop stale ones` —— 于是每压一次，同一份事实就被重新转述一遍：
+
+- 一条实测会话在 9 次压缩后，检查点从 10.2K 字变成 17.2K 字，中间每一代都是全量重写；
+- 另一条会话在 turn 3 连压两次（间隔 12 秒）、turn 4 又压一次，其中两次的 `shadowedSeqs` 只有一个节点 —— 被压的就是上一代检查点本身，期间没有任何新材料，还留下了 5 条 `summary is not smaller than the shadowed content` 失败；
+- 检查点以 `user` 消息落盘，含 `This is an automatically generated checkpoint…` 前言和 `<compacted-summary>` 标签。这些框架被当成正文回灌给摘要模型，第四代检查点里出现了字面嵌套的 `<compacted-summary>` 块；
+- 同一条会话的三代检查点字数 10533 → 10419 → 8819，第三代少了 18 处反引号标识符、2 处 `:行号`、9 条 bullet。
+
+现在的做法（`carry: true`，默认开）：
+
+1. **原文继承**：从上一代检查点里读出正文（剥掉前言与标签），一个字节都不重新生成；
+2. **只写增量**：一次调用只产出 `## Since the Previous Checkpoint` 一段，写新增材料、推翻旧结论的地方用 `Supersedes: 旧 -> 新` 标明；
+3. **只有这一段会变**：下一代重写的是增量段本身（`carry.delta`），它之外的检查点正文完全不变；
+4. **预算到了才合并**：累计超过 `carryRatio × 被压缩区间`（默认 20%，上限 `carryMaxTokens`）才做一次整段重写。转述深度从"每压一次一层"变成"每个预算周期一层"。
+
+调用仍然是"重放前缀 + 一条指令"，前缀没被改动，所以提供方的 prefix cache 依旧命中；输出只有增量段，比整段检查点短一个数量级。
+
+## 没有新料就不压
+
+区间选择是**头锚定**的：压缩永远从表层第一个节点开始，不会吃进保留尾窗。所以一次压缩能移除的，最多是"尾窗之前的全部"。当这段里除了上一代检查点几乎没有别的东西时，压缩只能把唯一的会话记录再转述一遍 —— 花掉一次完整请求，丢掉细节，表层大小几乎没变。
+
+现在这种判定直接跳过（`minFreshTokens`，默认 4096；小窗口上这个门槛按触发点的 20% 收窄，免得整个预算都被它吃掉）：
+
+```
+[compaction-adaptive] skipping compaction: nothing new outside the previous checkpoint (0 new tokens in 2735 reducible, previous checkpoint 2735)
+```
+
+跳过不是放弃：如果表层真的压着上限，下一次请求会以 `context-overflow` 触发，那条路径 `retainTokens = 0`，会把尾窗一起压掉，是真能腾出空间的压缩。
+
+顺带的收益：`summary is not smaller than the shadowed content` 这一类连试三次的失败基本消失（它正是"拿 2706 token 的检查点去压出更小的检查点"造成的）。
+
 ## 配置
 
 行挂在 Agent 预设的 `compaction` 组里，替换原来的 `compaction-basic`：
@@ -50,6 +82,11 @@
     cooldownSteps: 1          # 压缩后至少隔几步再评估
     thrashMargin: 1.15        # 冷却期允许压缩的额外余量
     verbose: false            # true 时每步都打印推算结果
+    # 检查点续写
+    carry: true               # 上一代检查点原文继承，只写增量段
+    carryRatio: 0.2           # 检查点最多长到被压缩区间的 20%
+    carryMaxTokens: 16000     # 同一预算的绝对上限（1M 窗口也不会放大）
+    minFreshTokens: 4096      # 可移除区间里的"新料"少于这个数就不压（小窗口按阈值的 20% 收窄）
     # 以下字段与 compaction-basic 同名同义，作为回退值与摘要控制
     summarizationProvider: deepseek-account
     summarizationModel: deepseek-flash
@@ -110,7 +147,7 @@
 启动日志（插件激活时）：
 
 ```
-[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens
+[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive, checkpoints carried forward
 ```
 
 每次自动判定（`verbose: true` 或发生压缩时）：
@@ -118,6 +155,8 @@
 ```
 [compaction-adaptive] strata-local/iq3_xxs window=524288 budget=491520 growth=12400 threshold=403200 (76.9%) tail=39321
 [compaction-adaptive] shadowed 14 nodes (~268430 tokens)
+[compaction-adaptive] skipping compaction: nothing new outside the previous checkpoint (1830 new tokens in 2735 reducible, previous checkpoint 2735)
+[compaction-adaptive] carried checkpoint is 16410 tokens, at its 12000-token budget; consolidating it into one rewritten checkpoint
 ```
 
 压缩本身仍由原后端写下 `compaction/*` 事件，`/compact` 的手动路径不变。
@@ -166,6 +205,8 @@ token 估计取「tokenMeter 启发式」与「UTF-8 字节 ÷ 3」的较大者�
 
 ## 边界
 
+- 检查点续写把"增量段之外"的字节固定下来，代价是旧结论只能靠增量段里的 `Supersedes:` 纠正：增量段没提到的旧事实会一直保留，直到预算触发一次合并重写。`carry: false` 退回 0.8.x 的"每次整段重写"，便于对比。
+- `minFreshTokens` 的跳过只作用于自动判定（`agent/pre-step` 与溢出恢复）；手动 `/compact` 不走这条判定，它本来就会把尾窗一起压。
 - 窗口未知的路由（适配器没有声明 `contextWindow`）不参与 token 推算：只剩字节闸门决定是否分块，不会凭空造出一个 token 上限。
 - 分块只解决"摘要请求太大"，不改变区间选择：单个不可分的表层节点（一张巨大的工具结果、一个超大的非工具消息）仍然压不下——那是 `compaction-basic` 的范围规则，工具结果裁剪（`tool-result-pruner`）仍然先行。
 - 分块摘要会丢弃 reasoning 块（不发给摘要模型）；需要保留推理过程的场景请用 `chunking: off` 并自行控制上限。

@@ -29,6 +29,16 @@ assert.equal(tiny.reason, 'not-worth-it')
 assert.deepEqual(tiny.budgets, [])
 assert.equal(planShrink({ shadowedTokens: 0 }).reason, 'empty-shadow')
 
+// The gate is an absolute floor: a call has to buy more than a rounding error,
+// and the best possible gain is always a large share of the range, so scaling
+// the floor by the range would never bind.
+assert.ok(SHRINK_DEFAULTS.minGainTokens >= 512, 'a call must buy more than a rounding error')
+assert.equal(planShrink({ shadowedTokens: 1_000, config: { minGainTokens: 0 } }).attempt, true,
+  'without the floor a 600-token saving would still be attempted')
+assert.equal(planShrink({ shadowedTokens: 1_000 }).attempt, true)
+assert.equal(planShrink({ shadowedTokens: 700 }).attempt, false,
+  'below the floor nothing is attempted even though the range is not empty')
+
 // --- ratio drives the budget ------------------------------------------------
 const learnedSmall = planShrink({ shadowedTokens: 20_000, ratio: 0.25 })
 const learnedLarge = planShrink({ shadowedTokens: 20_000, ratio: 0.7 })

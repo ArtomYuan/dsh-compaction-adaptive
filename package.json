@@ -1,8 +1,8 @@
 {
   "name": "dsh-compaction-adaptive",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": false,
-  "description": "Adaptive context compaction for DeepSeek Harness: derives each model's pressure threshold and retained tail from its context window and the session's measured growth.",
+  "description": "Adaptive context compaction for DeepSeek Harness: derives each model's pressure threshold and retained tail from its context window and the session's measured growth, and carries each checkpoint forward instead of rewriting it on every compaction.",
   "icon": "icon.svg",
   "type": "module",
   "main": "index.js",
@@ -24,6 +24,7 @@
     "./client": "./client.js",
     "./policy": "./lib/policy.js",
     "./chunking": "./lib/chunking.js",
+    "./checkpoint": "./lib/checkpoint.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"

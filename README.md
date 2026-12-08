@@ -33,6 +33,8 @@ stream-interception plugin is needed for a relay limit.
 | How much recent history to keep verbatim | at least one turn's worth of measured growth, at least `tailMinTokens`, at most `tailMaxRatio` of the message budget |
 | How large one summary request may be | the summary model's window times `chunkSingleShotRatio`, with a byte cap as the transport guard |
 | How large one digest part may be | the same capacity times `chunkTokenRatio`, shrunk by the route's learned multiplier |
+| What a later compaction rewrites | only a `## Since the Previous Checkpoint` section: the inherited checkpoint is carried through byte for byte, and one consolidated rewrite is paid for each `carryRatio` of growth |
+| Whether a compaction is worth running at all | the span a head-anchored range could remove must hold at least `minFreshTokens` of new material |
 
 Cost ceilings stay expressible: a slow local prefill can cap its route with
 `routes[].ceilRatio` and the adaptation happens *inside* that cap.
@@ -113,6 +115,11 @@ tail, and the headroom as a package.
 `routes[]` — partial adaptive overrides for one `provider`/`model`, typically a
 cost ceiling (`ceilRatio`, `profile`).
 
+Checkpoint lineage — `carry: true | false`, `carryRatio` (how large a carried
+checkpoint may grow, as a share of the span it replaces), `carryMaxTokens` (the
+same budget in absolute tokens), `minFreshTokens` (how much new material a
+compaction must be able to remove before it runs).
+
 Chunking — `chunking: auto | off`, `chunkSizing: adaptive | fixed`,
 `chunkSingleShotRatio`, `chunkTokenRatio`, `chunkTriggerBytes`, `chunkBytes`,
 `chunkConcurrency`, `chunkMaxTokens`, `mergeMaxTokens`, `chunkRetries`,
@@ -129,6 +136,7 @@ Checks run without a Harness process:
 ```sh
 node test/policy.test.mjs          # threshold / tail planning
 node test/chunking.test.mjs        # packing, projection, prompts, concurrency
+node test/checkpoint.test.mjs      # carrying a checkpoint, writing only the delta
 node test/adaptive-chunking.test.mjs  # model-derived budgets, shrink/recover
 node test/insight.test.mjs         # panel projections: budget card, chunk card, transactions
 node test/projection.test.mjs      # session projection: fold, wire payload, schemas
@@ -137,7 +145,7 @@ node test/projection.test.mjs      # session projection: fold, wire payload, sch
 At runtime:
 
 ```
-[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive
+[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive, checkpoints carried forward
 [compaction-adaptive] deepseek-account/deepseek-flash window=1048576 budget=1015808 growth=12400 threshold=576716 (55.0%) tail=104038
 [compaction-adaptive] chunked summary (20043 tokens > 12822 budget): 2 parts <= 8243 tokens / 700000 B each, concurrency 2, capacity scale 100%
 ```
@@ -222,6 +230,7 @@ environment empty).
 | --- | --- |
 | `lib/policy.js` | Pure planning math (window, growth, threshold, tail); no Cordis dependency |
 | `lib/chunking.js` | Budget derivation, packing, text projection, digest/fold prompts, bounded concurrency |
+| `lib/checkpoint.js` | Checkpoint lineage: read the inherited checkpoint, carry it, write only the delta |
 | `lib/insight.js` | Read-only projections for the observation panel: budget card, chunk card, compaction transactions |
 | `lib/projection.js` | Session projection behind the panel: fold, wire payload, schemas |
 | `lib/live.js` | Process-local registry of each session's latest planning snapshot (budget, tail, threshold, chunk capacity) |

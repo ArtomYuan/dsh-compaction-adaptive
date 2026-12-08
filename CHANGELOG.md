@@ -4,6 +4,39 @@ Newest first. Each version is released from a `v*` tag: the workflow stages the
 tarball on npm and a maintainer approves it, so the tag name and the version in
 `package.json` always agree.
 
+## 0.9.0
+
+A session that is compacted repeatedly stops being degraded by the compaction
+itself.
+
+- Checkpoints are carried forward instead of rewritten. The shadowed span of a
+  later compaction begins with the checkpoint the previous round committed, and
+  the summary model used to be asked for a fresh paraphrase of it every time
+  (with `Do not copy it forward verbatim` in the prompt). Now that checkpoint is
+  read back, stripped of its framing, and carried through byte for byte; one
+  call writes only a `## Since the Previous Checkpoint` section, which the next
+  round replaces. A full rewrite is paid for once per `carryRatio` of growth
+  instead of once per compaction.
+- A compaction whose reducible span holds no new material is skipped. When a
+  head-anchored range cannot remove anything but the previous checkpoint, the
+  call buys a few hundred tokens and re-paraphrases the only record of the
+  session; one observed session did exactly that twice, 12 seconds apart, and
+  left five `summary is not smaller than the shadowed content` failures behind.
+- The backend's own framing no longer leaks into summaries. Checkpoints are
+  stored inside `<compacted-summary>` tags and replayed as user messages, so
+  models reproduced the tags inside the next summary (a nested tag was observed
+  in a fourth-generation checkpoint); the tags are now stripped on read and on
+  write, and the instructions forbid emitting them.
+- The shrink pass only spends a call when it can save at least
+  `minGainTokens` (512, was 64), and never re-paraphrases a carried checkpoint:
+  that case is left to the size guard instead of being rewritten.
+- The shrink pass itself never worked: it read the streamed reply as a block
+  array, so the candidate was always empty and the original summary came back
+  unchanged after spending up to three calls. That is what produced the repeated
+  `summary is not smaller than the shadowed content` failures.
+- New configuration: `carry`, `carryRatio`, `carryMaxTokens`, `minFreshTokens`.
+  `carry: false` reproduces the 0.8.x behaviour.
+
 ## 0.8.0
 
 Both panels are rebuilt around what they are supposed to answer.

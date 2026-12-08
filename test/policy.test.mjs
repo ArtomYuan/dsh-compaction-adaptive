@@ -20,6 +20,10 @@ const defaults = resolveAdaptiveConfig()
 assert.equal(defaults.mode, 'adaptive')
 assert.equal(defaults.profile, 'balanced')
 assert.equal(defaults.turnsAhead, 3)
+assert.equal(defaults.carry, true, 'checkpoints are carried forward by default')
+assert.equal(defaults.carryRatio, 0.2)
+assert.equal(defaults.carryMaxTokens, 16_000)
+assert.equal(defaults.minFreshTokens, 4096, 'a compaction needs new material to pay for itself')
 assert.equal(ADAPTIVE_KEYS.length, Object.keys(defaults).length)
 
 // Raw values override; the resolved object is frozen.
@@ -34,6 +38,10 @@ assert.throws(() => resolveAdaptiveConfig({ mode: 'magic' }), /mode/)
 assert.throws(() => resolveAdaptiveConfig({ profile: 'nope' }), /profile/)
 assert.throws(() => resolveAdaptiveConfig({ floorRatio: 0.9, ceilRatio: 0.5 }), /floorRatio/)
 assert.throws(() => resolveAdaptiveConfig({ tailMaxRatio: 0 }), /tailMaxRatio/)
+assert.throws(() => resolveAdaptiveConfig({ carry: 'yes' }), /carry/)
+assert.throws(() => resolveAdaptiveConfig({ carryRatio: 0 }), /carryRatio/)
+assert.throws(() => resolveAdaptiveConfig({ carryMaxTokens: -1 }), /carryMaxTokens/)
+assert.throws(() => resolveAdaptiveConfig({ minFreshTokens: -1 }), /minFreshTokens/)
 
 // Growth: first sample seeds, later samples blend, shrinkage re-baselines only.
 assert.equal(nextGrowth(0, 12000, 0.35), 12000)
@@ -96,9 +104,12 @@ assert.match(describePlan(balanced, 'p/m'), /^p\/m window=524288 budget=\d+ grow
 const single = resolveRouteOverride({ provider: 'p', model: 'm', ceilRatio: 0.25 }, 0)
 assert.deepEqual(Object.keys(single).sort(), ['ceilRatio'])
 assert.equal(single.ceilRatio, 0.25)
+assert.equal(resolveRouteOverride({ provider: 'p', model: 'm', carry: false }, 0).carry, false,
+  'a route may opt out of carrying checkpoints')
 assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', nope: 1 }, 3), /routes\[3\]: unknown key/)
 assert.throws(() => resolveRouteOverride({ provider: '', model: 'm' }, 0), /provider/)
 assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', ceilRatio: 4 }, 0), /ceilRatio/)
+assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', minFreshTokens: -2 }, 0), /minFreshTokens/)
 
 const table = resolveRoutes([
   { provider: 'strata-mi50', model: 'big', ceilRatio: 0.25 },
