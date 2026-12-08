@@ -47,6 +47,7 @@ jobs:
           node test/policy.test.mjs
           node test/route-registration.test.mjs
           node test/chunking.test.mjs
+          node test/checkpoint.test.mjs
           node test/adaptive-chunking.test.mjs
           node test/shrink.test.mjs
           node test/insight.test.mjs
