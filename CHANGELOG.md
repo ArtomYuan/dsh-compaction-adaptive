@@ -4,6 +4,25 @@ Newest first. Each version is released from a `v*` tag: the workflow stages the
 tarball on npm and a maintainer approves it, so the tag name and the version in
 `package.json` always agree.
 
+## 0.10.0
+
+The session's own model summarizes the session.
+
+- New `summarizationRoute: session | configured`, default `session`. The model
+  the session is actually routed to writes the checkpoint, instead of the
+  `summarizationProvider`/`summarizationModel` pair on the row. That model
+  produced the history, and the replayed prefix is already warm at its provider,
+  so the call is not a second full prefill bought from a second vendor.
+- The configured pair is not dropped: with `session` it covers a session that
+  has no routed model, and `configured` restores `compaction-basic`'s precedence
+  where it always wins.
+- `routes[]` and `modelPolicies[]` follow the same rule: a route that already
+  declares its own summarizer pair no longer needs one, because its sessions now
+  summarize themselves. `maxTokens` (the summary output cap) is unchanged.
+- The startup line now says which model summarizes.
+- `pickSummarizer` is a pure function in `lib/policy.js`, covered by the policy
+  suite.
+
 ## 0.9.0
 
 A session that is compacted repeatedly stops being degraded by the compaction

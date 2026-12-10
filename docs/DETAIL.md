@@ -27,6 +27,19 @@
 
 防抖：刚压缩完的下一步，若表层还没回到 `threshold × thrashMargin`（默认 1.15），这一步不压，避免"压一压、涨一点、再压一压"。
 
+## 谁来摘要：跟随会话主模型
+
+`summarizationRoute` 决定压缩用哪个模型：
+
+| 值 | 摘要用谁 | 什么时候用 |
+| --- | --- | --- |
+| `session`（默认） | 本会话当前路由到的模型（`requestHeader().config`） | 默认。它写的这段历史，读回自己也最准；重放的前缀在这个提供方已经热着，不用为同一段前缀再付一家 |
+| `configured` | 行上显式配置的 `summarizationProvider/Model` | 想固定用便宜/快的模型做摘要，或复现 `compaction-basic` 的优先级 |
+
+`session` 下，显式那对只在"会话压根没有路由模型"时兜底。`maxTokens`（摘要输出上限）不受影响，仍取这一行的策略值。
+
+配了 `modelPolicies` 的本地路由也照顾到了：会话跑在 `new-api` 上就由 `new-api` 摘要，跑在 `strata-local` 上就由 `strata-local` 摘要，不需要再为每个本地模型各写一对。反过来，把 `summarizationProvider` 写成云端、会话跑在本地时，`session` 会推翻它——想要原来的"本地材料也送云端摘要"，显式写 `summarizationRoute: configured`。
+
 ## 检查点续写：同一条历史不被反复转述
 
 第二次压缩时，被压区间是以**上一代检查点开头**的那一段。原先后端会把整段重新摘要一次，而它的提示词明确要求 `Do not copy it forward verbatim: preserve still-true facts, drop stale ones` —— 于是每压一次，同一份事实就被重新转述一遍：
@@ -87,6 +100,8 @@
     carryRatio: 0.2           # 检查点最多长到被压缩区间的 20%
     carryMaxTokens: 16000     # 同一预算的绝对上限（1M 窗口也不会放大）
     minFreshTokens: 4096      # 可移除区间里的"新料"少于这个数就不压（小窗口按阈值的 20% 收窄）
+    # 谁来摘要
+    summarizationRoute: session  # session（默认）= 跟随会话主模型；configured = 只用下面显式配置的那对
     # 以下字段与 compaction-basic 同名同义，作为回退值与摘要控制
     summarizationProvider: deepseek-account
     summarizationModel: deepseek-flash
@@ -147,7 +162,7 @@
 启动日志（插件激活时）：
 
 ```
-[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive, checkpoints carried forward
+[compaction-adaptive] adaptive mode, balanced profile, 3 turn(s) of headroom, tail >= 4096 tokens, chunking auto/adaptive, checkpoints carried forward, summarized by the session model
 ```
 
 每次自动判定（`verbose: true` 或发生压缩时）：
@@ -206,6 +221,7 @@ token 估计取「tokenMeter 启发式」与「UTF-8 字节 ÷ 3」的较大者�
 ## 边界
 
 - 检查点续写把"增量段之外"的字节固定下来，代价是旧结论只能靠增量段里的 `Supersedes:` 纠正：增量段没提到的旧事实会一直保留，直到预算触发一次合并重写。`carry: false` 退回 0.8.x 的"每次整段重写"，便于对比。
+- `summarizationRoute: session` 把摘要成本记在会话主模型那条账单上。会话跑在很贵的长上下文云端路由上时，一次压缩就是一次该模型的全量 prefill；想把它压到便宜模型上，写 `configured` 并配好那一对。
 - `minFreshTokens` 的跳过只作用于自动判定（`agent/pre-step` 与溢出恢复）；手动 `/compact` 不走这条判定，它本来就会把尾窗一起压。
 - 窗口未知的路由（适配器没有声明 `contextWindow`）不参与 token 推算：只剩字节闸门决定是否分块，不会凭空造出一个 token 上限。
 - 分块只解决"摘要请求太大"，不改变区间选择：单个不可分的表层节点（一张巨大的工具结果、一个超大的非工具消息）仍然压不下——那是 `compaction-basic` 的范围规则，工具结果裁剪（`tool-result-pruner`）仍然先行。

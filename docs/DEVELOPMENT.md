@@ -27,7 +27,7 @@ DSH 插件不是"一个东西"，而是两个独立加载的半边，作用域�
 | `insight-host.js` | 0.3 之前包根入口的兼容别名，内部同样调 `attachInsightProjection` | 新功能 |
 | `lib/index.js` | **压缩后端本体**：`AdaptiveCompactionEngine extends BasicCompactionEngine`。覆写 `compactIfNeeded`（按路由装自适应策略 + 抖动守卫 + 无新料跳过）、`summarize`（续写增量 / 整段重写 / 分块）、`insight()`（给面板用的快照）；构造时解析配置 | HTTP、DOM |
 | `lib/checkpoint.js` | **纯函数**：检查点血缘。读出上一代检查点、剥框架、拆 `base`/`delta`、拼回、续写与整段重写的提示词 | 任何 `ctx` / IO |
-| `lib/policy.js` | **纯函数**：窗口/增长/阈值/尾窗的推算式。`PROFILES`、`resolveAdaptiveConfig`、`resolveRoutes`、`planPolicy`、`describePlan` | 任何 `ctx` / IO |
+| `lib/policy.js` | **纯函数**：窗口/增长/阈值/尾窗的推算式，以及摘要模型的选择（`pickSummarizer`）。`PROFILES`、`resolveAdaptiveConfig`、`resolveRoutes`、`planPolicy`、`describePlan` | 任何 `ctx` / IO |
 | `lib/chunking.js` | **纯函数**：分块预算推导、`packChunks`、摘要与折叠提示词、`mapLimit` 并发、`isSizeFailure`/`nextScale` 容量学习 | 任何 `ctx` / IO |
 | `lib/insight.js` | **纯函数**：把引擎内存态投影成面板字段（`budgetSnapshot`、`chunkSnapshot`、`summarizeCompactions`） | 事件折叠（那是 projection 的活） |
 | `lib/projection.js` | **会话投影**：`compaction/*` 事件 → 事务表；`wire.view` 输出面板载荷；zod schema；**`summary: false`** | 实时数字（投影必须可回放） |
@@ -104,6 +104,7 @@ compactIfNeeded → _observe() 得到 { measurement, plan }
 | 分块触发条件、单块大小、并发 | `lib/chunking.js` 的 `CHUNK_DEFAULTS` + `planChunking` |
 | 容量学习（遇到过大的失败后收缩） | `isSizeFailure` / `nextScale` / 引擎里的 `_withRetries` |
 | 摘要提示词 | `checkpoint.js` 的 `deltaInstruction` / `checkpointInstruction`；分块那份在 `chunking.js` 的 `chunkInstruction` / `mergeInstruction` |
+| 摘要用哪个模型 | `lib/policy.js` 的 `pickSummarizer`（配 `summarizationRoute`）；调用侧是 `lib/index.js` 的 `_summarizationTarget` |
 | 检查点怎么继承、增量段怎么拼 | `lib/checkpoint.js` 的 `readCheckpoint` / `splitDelta` / `composeCheckpoint`；调用侧是 `lib/index.js` 的 `_carryOf` / `_summarizeCarried` / `_applyDelta` |
 | 什么时候放弃一次压缩 | `lib/index.js` 的 `_holdReason`（配 `minFreshTokens`） |
 | 面板显示哪些字段 | 先看 `lib/insight.js`（内存态）与 `lib/projection.js`（事件态），再到 `index.js` 路由和 `client.js` 组件 |

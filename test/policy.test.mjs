@@ -6,9 +6,11 @@ import assert from 'node:assert/strict'
 import {
   ADAPTIVE_KEYS,
   PROFILES,
+  SUMMARIZATION_ROUTES,
   describePlan,
   mergeAdaptive,
   nextGrowth,
+  pickSummarizer,
   planPolicy,
   resolveAdaptiveConfig,
   resolveRouteOverride,
@@ -24,6 +26,8 @@ assert.equal(defaults.carry, true, 'checkpoints are carried forward by default')
 assert.equal(defaults.carryRatio, 0.2)
 assert.equal(defaults.carryMaxTokens, 16_000)
 assert.equal(defaults.minFreshTokens, 4096, 'a compaction needs new material to pay for itself')
+assert.equal(defaults.summarizationRoute, 'session', 'the session model summarizes by default')
+assert.deepEqual([...SUMMARIZATION_ROUTES], ['session', 'configured'])
 assert.equal(ADAPTIVE_KEYS.length, Object.keys(defaults).length)
 
 // Raw values override; the resolved object is frozen.
@@ -42,6 +46,23 @@ assert.throws(() => resolveAdaptiveConfig({ carry: 'yes' }), /carry/)
 assert.throws(() => resolveAdaptiveConfig({ carryRatio: 0 }), /carryRatio/)
 assert.throws(() => resolveAdaptiveConfig({ carryMaxTokens: -1 }), /carryMaxTokens/)
 assert.throws(() => resolveAdaptiveConfig({ minFreshTokens: -1 }), /minFreshTokens/)
+assert.throws(() => resolveAdaptiveConfig({ summarizationRoute: 'cheapest' }), /summarizationRoute/)
+
+// Which model summarizes: the session's own route wins by default, and the
+// configured pair is the fallback for a session that has no routed model.
+const session = { provider: 'astrlink', model: 'deepseek-v4.1-flash' }
+const configuredPair = { provider: 'deepseek-account', model: 'deepseek-flash' }
+assert.deepEqual(pickSummarizer(session, configuredPair, 'session'), session,
+  'the session model summarizes unless told otherwise')
+assert.deepEqual(pickSummarizer(session, configuredPair, 'configured'), configuredPair,
+  'configured mode restores compaction-basic precedence')
+assert.deepEqual(pickSummarizer(undefined, configuredPair, 'session'), configuredPair,
+  'an unrouted session falls back to the configured pair')
+assert.deepEqual(pickSummarizer(session, undefined, 'configured'), session,
+  'configured mode still falls back to the session route')
+assert.equal(pickSummarizer(undefined, undefined, 'session'), undefined,
+  'with neither there is nothing to summarize with')
+assert.equal(resolveAdaptiveConfig({ summarizationRoute: 'configured' }).summarizationRoute, 'configured')
 
 // Growth: first sample seeds, later samples blend, shrinkage re-baselines only.
 assert.equal(nextGrowth(0, 12000, 0.35), 12000)
@@ -106,10 +127,13 @@ assert.deepEqual(Object.keys(single).sort(), ['ceilRatio'])
 assert.equal(single.ceilRatio, 0.25)
 assert.equal(resolveRouteOverride({ provider: 'p', model: 'm', carry: false }, 0).carry, false,
   'a route may opt out of carrying checkpoints')
+assert.equal(resolveRouteOverride({ provider: 'p', model: 'm', summarizationRoute: 'configured' }, 0).summarizationRoute,
+  'configured', 'a route may pin its own summarizer')
 assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', nope: 1 }, 3), /routes\[3\]: unknown key/)
 assert.throws(() => resolveRouteOverride({ provider: '', model: 'm' }, 0), /provider/)
 assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', ceilRatio: 4 }, 0), /ceilRatio/)
 assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', minFreshTokens: -2 }, 0), /minFreshTokens/)
+assert.throws(() => resolveRouteOverride({ provider: 'p', model: 'm', summarizationRoute: 'cheap' }, 0), /summarizationRoute/)
 
 const table = resolveRoutes([
   { provider: 'strata-mi50', model: 'big', ceilRatio: 0.25 },
