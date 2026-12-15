@@ -4,6 +4,37 @@ Newest first. Each version is released from a `v*` tag: the workflow stages the
 tarball on npm and a maintainer approves it, so the tag name and the version in
 `package.json` always agree.
 
+## 0.11.0
+
+Works on DSH 0.3.0-rc.2, and a model switch summarizes with the model being
+switched to.
+
+- DSH 0.3 prices pressure through `compactPressure(agent, header, signal,
+  requireBelowThreshold)`. A normal step passes the durable request header, but
+  the `agent/pre-step` model-switch check calls it directly with the prospective
+  header (previous header merged with the selected model) before the new route
+  is committed. The plugin only overrode `compactIfNeeded`, and resolved both its
+  plan and its summary model from `session.requestHeader()` — the previous
+  route. Switching from `astrlink/deepseek-flash` (already removed from the
+  provider config) to `magpie/opencode-go/deepseek-v4.1-flash` therefore threw
+  `no adapter registered for provider "astrlink"` while selecting the new model,
+  instead of compacting with magpie. `compactPressure` is now overridden: it
+  plans for, and summarizes with, the header the base is pricing. The header is
+  remembered per session for the duration of that compaction and restored in a
+  `finally`, so `_conversationAdaptive` / `_summarizationTarget` follow it.
+- A model-switch check is a hard requirement (`requireBelowThreshold`): the two
+  soft guards (no new material, after-compaction cooldown) no longer defer it.
+  The hard path still installs the adaptive plan for the new route.
+- DSH 0.3's `buildSummarizationInput` also changed shape: the system head is now
+  replayed as `messages[0]` (it was a separate `system` field in 0.2), so the
+  checkpoint sits at index 1. `findCheckpointIndex` now allows leading system
+  messages (and only those), keeping checkpoint lineage working instead of
+  silently falling back to a full rewrite.
+- Summarization calls now forward `toolHistory` when the session exposes it,
+  mirroring 0.3's own `summarizeWithLlm` options.
+- 0.2.x behaviour is preserved behind a feature check; the startup line and
+  docs describe the switch semantics.
+
 ## 0.10.0
 
 The session's own model summarizes the session.

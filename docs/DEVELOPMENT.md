@@ -25,7 +25,7 @@ DSH 插件不是"一个东西"，而是两个独立加载的半边，作用域�
 | --- | --- | --- |
 | `index.js` | 包根 host 半边：挂投影（`attachInsightProjection`）+ 两条路由（`/compaction-adaptive/insight`、`/compaction-adaptive/overview`）+ 响应序列化 | 压缩决策逻辑 |
 | `insight-host.js` | 0.3 之前包根入口的兼容别名，内部同样调 `attachInsightProjection` | 新功能 |
-| `lib/index.js` | **压缩后端本体**：`AdaptiveCompactionEngine extends BasicCompactionEngine`。覆写 `compactIfNeeded`（按路由装自适应策略 + 抖动守卫 + 无新料跳过）、`summarize`（续写增量 / 整段重写 / 分块）、`insight()`（给面板用的快照）；构造时解析配置 | HTTP、DOM |
+| `lib/index.js` | **压缩后端本体**：`AdaptiveCompactionEngine extends BasicCompactionEngine`。覆写 `compactIfNeeded` / `compactPressure`（按路由装自适应策略 + 抖动守卫 + 无新料跳过；DSH 0.3 的模型切换检查带 prospective header 直达 `compactPressure`，用 `activeHeaders` 记住本次压缩的 header）、`summarize`（续写增量 / 整段重写 / 分块）、`insight()`（给面板用的快照）；构造时解析配置 | HTTP、DOM |
 | `lib/checkpoint.js` | **纯函数**：检查点血缘。读出上一代检查点、剥框架、拆 `base`/`delta`、拼回、续写与整段重写的提示词 | 任何 `ctx` / IO |
 | `lib/policy.js` | **纯函数**：窗口/增长/阈值/尾窗的推算式，以及摘要模型的选择（`pickSummarizer`）。`PROFILES`、`resolveAdaptiveConfig`、`resolveRoutes`、`planPolicy`、`describePlan` | 任何 `ctx` / IO |
 | `lib/chunking.js` | **纯函数**：分块预算推导、`packChunks`、摘要与折叠提示词、`mapLimit` 并发、`isSizeFailure`/`nextScale` 容量学习 | 任何 `ctx` / IO |

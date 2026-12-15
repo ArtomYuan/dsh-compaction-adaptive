@@ -33,10 +33,20 @@
 
 | 值 | 摘要用谁 | 什么时候用 |
 | --- | --- | --- |
-| `session`（默认） | 本会话当前路由到的模型（`requestHeader().config`） | 默认。它写的这段历史，读回自己也最准；重放的前缀在这个提供方已经热着，不用为同一段前缀再付一家 |
+| `session`（默认） | 本会话当前路由到的模型 | 默认。它写的这段历史，读回自己也最准；重放的前缀在这个提供方已经热着，不用为同一段前缀再付一家 |
 | `configured` | 行上显式配置的 `summarizationProvider/Model` | 想固定用便宜/快的模型做摘要，或复现 `compaction-basic` 的优先级 |
 
 `session` 下，显式那对只在"会话压根没有路由模型"时兜底。`maxTokens`（摘要输出上限）不受影响，仍取这一行的策略值。
+
+### 模型切换时，"当前模型"是切换后的那个
+
+DSH 0.3（compaction-basic 0.3.0-rc.2）把压力判定收进 `compactPressure(agent, header, signal, requireBelowThreshold)`：普通一步传的是持久化的 `requestHeader()`；**模型切换前的 pre-step 检查则直接用即将生效的 header 调它**（上一个请求的 header 合并 `modelSelection`），此时 session 还没有新路由的 requestHeader。所以插件在这种情况下必须用传给 `compactPressure` 的 `header` 规划预算、选摘要模型，而不是再去读 `requestHeader()` —— 后者是即将被换掉的旧路由，旧路由的 provider 甚至可能已经从配置里删掉。
+
+插件覆写 `compactPressure`：进入时把这个 header 记为本次压缩的 active header（`_withActiveHeader`，按 session 记、退出 `finally` 还原），`_conversationAdaptive` 与 `_summarizationTarget` 都读它。于是从 `astrlink/deepseek-flash` 切到 `magpie/opencode-go/deepseek-v4.1-flash` 时，检查、预算、摘要全部按 magpie 算，摘要由 magpie 做。
+
+切换检查是硬要求（`requireBelowThreshold === true`）：压不下去基础引擎就会抛错、切换失败，所以这时不套用平时那两道软守卫（无新料跳过、刚压过的冷却）——软守卫只推迟机会性压缩，不能妨碍一次必须成功的切换。
+
+同一次升级还改了重放输入的形状：0.3 的 `buildSummarizationInput` 把 system head 作为 `messages[0]` 放在区间消息之前（0.2 是单独的 `system` 字段）。`findCheckpointIndex` 允许检查点前面只有 system 消息，所以检查点续写在这个布局下仍然找得到上一代检查点，不会退化回全量重写。
 
 配了 `modelPolicies` 的本地路由也照顾到了：会话跑在 `new-api` 上就由 `new-api` 摘要，跑在 `strata-local` 上就由 `strata-local` 摘要，不需要再为每个本地模型各写一对。反过来，把 `summarizationProvider` 写成云端、会话跑在本地时，`session` 会推翻它——想要原来的"本地材料也送云端摘要"，显式写 `summarizationRoute: configured`。
 

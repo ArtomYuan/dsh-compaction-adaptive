@@ -14,6 +14,7 @@ import {
   checkpointTextOf,
   composeCheckpoint,
   deltaInstruction,
+  findCheckpointIndex,
   instructionMessage,
   isCheckpointMessage,
   isCheckpointText,
@@ -126,6 +127,26 @@ assert.ok(!rewrite.checkpoint.includes(body), 'a whole rewrite replaces the inhe
 // A second round replaces the previous delta instead of stacking one.
 const round2 = applyReply(`${DELTA_HEADING}\n- and now the suite is green`, { base: splitDelta(incremental.checkpoint).base })
 assert.equal(round2.checkpoint.split(DELTA_HEADING).length, 2, 'exactly one delta heading may remain')
+
+// --- finding the checkpoint in a replay -----------------------------------------
+const systemMsg = { role: 'system', content: [{ type: 'text', text: 'you are a coding agent' }] }
+const plainUser = { role: 'user', content: [{ type: 'text', text: 'hello' }] }
+
+assert.equal(findCheckpointIndex([framed(body), plainUser]), 0, 'the 0.2 layout: the checkpoint opens the replay')
+assert.equal(findCheckpointIndex([systemMsg, framed(body), plainUser]), 1,
+  'DSH 0.3 replays the system head as messages[0]; the checkpoint is the first non-system message')
+assert.equal(findCheckpointIndex([systemMsg, plainUser]), -1, 'no checkpoint in an uncompacted session')
+assert.equal(findCheckpointIndex([systemMsg, plainUser, framed(body)]), -1,
+  'a checkpoint after real conversation must not be carried: that would drop the messages before it')
+assert.equal(findCheckpointIndex([plainUser, framed(body)]), -1)
+assert.equal(findCheckpointIndex([]), -1)
+assert.equal(findCheckpointIndex(undefined), -1)
+assert.equal(findCheckpointIndex([systemMsg]), -1,
+  'a system message that merely mentions the tag is not a checkpoint')
+assert.equal(findCheckpointIndex([{ role: 'system', content: [{ type: 'text', text: '<compacted-summary>' }] }, framed(body)]), 1,
+  'the system head is skipped even if its text mentions the tag')
+assert.equal(findCheckpointIndex([{ role: 'system', content: [{ type: 'text', text: '<compacted-summary>' }] }]), -1,
+  'a system message carrying the tag is never taken for a checkpoint')
 
 // --- instructions ---------------------------------------------------------------
 const delta = deltaInstruction({ budgetTokens: 900, hasDelta: true })

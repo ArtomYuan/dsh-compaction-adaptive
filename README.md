@@ -35,15 +35,16 @@ stream-interception plugin is needed for a relay limit.
 | How large one digest part may be | the same capacity times `chunkTokenRatio`, shrunk by the route's learned multiplier |
 | What a later compaction rewrites | only a `## Since the Previous Checkpoint` section: the inherited checkpoint is carried through byte for byte, and one consolidated rewrite is paid for each `carryRatio` of growth |
 | Whether a compaction is worth running at all | the span a head-anchored range could remove must hold at least `minFreshTokens` of new material |
-| Which model summarizes | the session's own routed model (`summarizationRoute: session`), which already holds that prefix warm; a configured pair is the fallback for an unrouted session |
+| Which model summarizes | the session's own routed model (`summarizationRoute: session`), which already holds that prefix warm; on a model switch that is the model being switched to; a configured pair is the fallback for an unrouted session |
 
 Cost ceilings stay expressible: a slow local prefill can cap its route with
 `routes[].ceilRatio` and the adaptation happens *inside* that cap.
 
 ## Install
 
-Requires DeepSeek Harness `>= 0.2.2-rc.1`. There is no build step: the published
-package is the repository.
+Requires DeepSeek Harness `>= 0.2.2-rc.1`; the 0.3 compaction API
+(`compactPressure`, including the model-switch check) is supported. There is no
+build step: the published package is the repository.
 
 ```sh
 # from npm — the shortest form

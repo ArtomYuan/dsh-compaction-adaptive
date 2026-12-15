@@ -1,6 +1,6 @@
 {
   "name": "dsh-compaction-adaptive",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": false,
   "description": "Adaptive context compaction for DeepSeek Harness: derives each model's pressure threshold and retained tail from its context window and the session's measured growth, carries each checkpoint forward instead of rewriting it, and summarizes with the session's own model.",
   "icon": "icon.svg",
